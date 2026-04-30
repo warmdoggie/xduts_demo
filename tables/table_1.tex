@@ -1,21 +1,19 @@
-\begin{table}[htbp]
-    \centering
-    \caption{牛马动力与常规动力施工对比实验数据}
-    \label{tab:comparison}
-    \begin{tabular}{cccccc}
-        \toprule
-        场地类型 & 动力类型 & 施工时间(小时) & 工程总成本(万元) \\
-        \midrule
-        平原   & 常规动力 & 100      & 100       \\
-        平原   & 牛马动力 & 70       & 85        \\
-        山地   & 常规动力 & 120      & 120       \\
-        山地   & 牛马动力 & 84       & 102       \\
-        沙漠   & 常规动力 & 150      & 150       \\
-        沙漠   & 牛马动力 & 105      & 127.5     \\
-        森林   & 常规动力 & 130      & 130       \\
-        森林   & 牛马动力 & 91       & 110.5     \\
-        湖泊   & 常规动力 & 160      & 160       \\
-        湖泊   & 牛马动力 & 112      & 136       \\
-        \bottomrule
-    \end{tabular}
+﻿\begin{table}[htbp]
+  \centering
+  \caption{01序列及样本划分统计}
+  \label{tab:dataset-01}
+  \small
+  \begin{tabular}{L{0.28\textwidth}L{0.20\textwidth}L{0.36\textwidth}}
+    \toprule
+    项目 & 数值 & 说明 \\
+    \midrule
+    场景序列 & \seqone & 本文主要训练与统计分析所使用的主序列 \\
+    原始图像帧数 & 977 & 由项目脚本统计得到的可用图像帧数 \\
+    视差图数量 & 489 & 与中间帧恢复对应的视差辅助信息 \\
+    可用 insert\_1 样本数 & 488 & 可用于局部细化训练与测试的样本组数 \\
+    划分比例 & 7:3 & 按全部01序列样本划分训练验证与测试 \\
+    训练与验证样本数 & 约 342 组 & 用于模型训练与阶段性验证 \\
+    测试样本数 & 约 146 组 & 用于后续独立测试分析 \\
+    \bottomrule
+  \end{tabular}
 \end{table}

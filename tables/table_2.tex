@@ -1,0 +1,24 @@
+﻿\begin{table}[htbp]
+  \centering
+  \caption{v13主线模型关键参数设置}
+  \label{tab:v13-config}
+  \small
+  \begin{tabular}{L{0.24\textwidth}L{0.28\textwidth}L{0.28\textwidth}}
+    \toprule
+    类别 & 参数 & 取值 \\
+    \midrule
+    数据预处理 & 裁剪尺寸 crop\_size & $256\times512$ \\
+    数据预处理 & 裁剪模式 crop\_mode & error\_aware \\
+    ROI机制 & 候选规格 roi\_specs & 7 类proposal规格 \\
+    ROI机制 & 车道宽框 lane\_wide & $192\times384$，topk=2 \\
+    ROI机制 & 细节小框 detail\_small & $128\times192$，topk=2 \\
+    Patch分支 & 基础通道数 patch\_base\_ch & 48 \\
+    Patch分支 & 光流缩放 patch\_flow\_scale & 40.0 \\
+    Patch分支 & 合成缩放 patch\_syn\_scale & 0.60 \\
+    Patch分支 & 细化缩放 patch\_refine\_scale & 0.35 \\
+    损失权重 & 编辑损失权重 $\lambda_{\text{edit}}$ & 3.20 \\
+    损失权重 & 幅度约束权重 $\lambda_{\text{amp}}$ & 1.20 \\
+    损失权重 & 改进约束权重 $\lambda_{\text{improve}}$ & 3.50 \\
+    \bottomrule
+  \end{tabular}
+\end{table}

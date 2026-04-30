@@ -1,0 +1,21 @@
+.vscode/
+
+# LaTeX intermediate files
+*.aux
+*.bcf
+*.blg
+*.bbl
+*.fdb_latexmk
+*.fls
+*.log
+*.out
+*.run.xml
+*.synctex.gz
+*.toc
+
+# Local compile/check artifacts
+arch_insert_check.pdf
+crop_check.pdf
+layout_check.pdf
+layout_check_en.pdf
+vscode_recipe_check.pdf

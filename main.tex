@@ -1,19 +1,28 @@
+\PassOptionsToPackage{backend=biber,style=gb7714-2015,citestyle=numeric-comp,sorting=none}{biblatex}
 \documentclass{xduugthesis}
+\usepackage{amsmath}
 \usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{array}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcommand{\seqone}{zurich\_city\_01c}
+\newcommand{\seqtwo}{zurich\_city\_02c}
+\newcommand{\seqoneabbr}{01序列}
+\newcommand{\seqtwoabbr}{02序列}
 \xdusetup{
   info = {
-    title = {牛马动力在现代土木工程中的应用\\及其对结构稳定性的生物力学影响},
-    author = {大猛子},
-    department = {土木工程与力学学院},
-    major = {给排水科学与工程},
-    class-id = {2008888},
-    student-id = {20008888888},
-    supervisor = {羊鬃铠},
+    title = {基于事件-帧式双路成像的视频插帧系统},
+    author = {王馨悦},
+    department = {人工智能学院},
+    major = {人工智能},
+    class-id = {2220031},
+    student-id = {22009200108},
+    supervisor = {赵庆行},
     bib-resource = {ref.bib},
     abstract = {chapters/abstract_zh.tex},
     abstract* = {chapters/abstract_en.tex},
-    keywords = {牛马动力学,工程创新,工程伦理,施工方法,工程质量控制},
-    keywords* = {Animal Dynamics, Engineering Innovation, Engineering Ethics, Construction Methods, Engineering Quality Control},
+    keywords = {事件相机,视频插帧,双路成像,局部细节补偿,ROI-Align},
+    keywords* = {Event Camera, Video Frame Interpolation, Dual-Path Imaging, Local Detail Compensation, ROI-Align},
     acknowledgements = {chapters/acknowledge.tex}
     }
   }
@@ -29,6 +38,10 @@
 \include{chapters/intro}
 
 \include{chapters/method}
+
+\include{chapters/system_data}
+
+\include{chapters/experiments}
 
 \include{chapters/conclusion}
 

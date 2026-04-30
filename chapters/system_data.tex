@@ -1,0 +1,104 @@
+﻿\chapter{基于ROI-Align的局部细化方法}
+
+\section{局部细化总体思路}
+本文方法采用“全局定位 + 局部细化”的两阶段思路。第一阶段在整幅图像范围内分析哪些区域最可能仍然存在结构误差；第二阶段仅在这些候选区域内部执行更强的局部对齐、融合与残差修正。相较于早期的全图残差学习方案，这种设计更符合当前任务中“误差分布稀疏、但局部影响明显”的特点。与Time Lens、EFI-Net、CBMNet、SEVFI等直接在整图尺度完成中间帧恢复的事件辅助插帧方法不同\cite{tulyakov2021timelens,paikin2021efinet,kim2023cbmnet,ding2023sevfi}，本文更关注在已有初始解基础上的二阶段局部补偿。
+
+在实现上，模型首先从图像、视差和结构先验中提取全局特征，并生成ROI候选区域；随后在每个ROI patch内联合使用边界帧、视差和事件特征完成局部特征对齐与四路融合；最后再把patch结果写回整图，得到最终细化输出$I_{\text{ref}}$。其中，固定尺寸patch的抽取与回写借鉴了ROI-Align的区域特征采样思想\cite{he2017maskrcnn}。
+
+这一流程的关键不在于大幅改写原始插帧结果，而在于仅对目标区域实施定向补偿。因此，ROI选取质量和局部融合质量共同决定了最终细化效果。图\ref{fig:refinement-pipeline}给出了本文局部细节补偿方法的整体流程。
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{figures/method_overview_cn.png}
+  \caption{局部细节补偿方法总体流程图}
+  \label{fig:refinement-pipeline}
+\end{figure}
+\noindent\textbf{注：} 该流程图从左至右依次展示多源输入、全局先验提取、ROI候选区域筛选、局部ROI对齐细化以及局部块回写等步骤，体现了“全局定位 + 局部修正”的两阶段处理思路。
+
+\section{全局先验与ROI筛选}
+为了在全图范围内准确定位高风险区域，本文在局部细节补偿网络中引入了多类结构先验，包括线结构先验、运动先验、路面区域先验以及事件响应先验。它们分别从边缘纹理、时序变化、道路区域分布和事件活跃程度等角度描述“哪里更可能仍有插帧误差”。
+
+在网络前向过程中，这些先验会被进一步融合为综合关注先验，并与图像编码特征共同用于预测编辑区域掩膜、候选区域热度图和最终选框分数图。其中，编辑区域掩膜用于描述哪些区域值得改动，候选区域热度图用于生成初始候选位置，而最终选框分数图则进一步综合训练监督和结构先验后用于选框。
+
+为了兼顾大范围道路结构和小尺度细节区域，当前主线模型采用多规格ROI proposal机制。根据配置设定，候选框包含车道宽框、车道长框、细节小框、细节宽框、细节高框、细节微型方框和细节微型宽框等多种类型，从而使模型既能覆盖大块线状区域，也能尝试命中小目标和局部峰值响应区域。
+
+ROI评分可抽象表示为式\eqref{eq:roi-score}。其中，$P_{\text{focus}}$为综合结构先验，$P_{\text{motion}}$与$P_{\text{event}}$分别表示运动和事件响应先验，$M_{\text{edit}}$表示编辑意图图，$\lambda_i$为对应权重。
+
+\begin{equation}
+  S_{\text{roi}}=\lambda_1 P_{\text{focus}}+\lambda_2 P_{\text{motion}}+\lambda_3 P_{\text{event}}+\lambda_4 M_{\text{edit}}.
+  \label{eq:roi-score}
+\end{equation}
+
+图\ref{fig:roi-selection-case}展示了样例sample\_000342的ROI评分与最终覆盖结果。可以看到，最终选框分数图与ROI覆盖图能够较好地聚焦于道路边缘和局部结构敏感区域。
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.78\textwidth]{figures/sample272_roi_case.png}
+  \caption{ROI评分、筛选与最终覆盖示意}
+  \label{fig:roi-selection-case}
+\end{figure}
+\noindent\textbf{注：} 图中四个子图依次对应候选区域基础热度、最终选框分数、细节区域响应和ROI覆盖图。它们分别用于描述候选区域的基础热度、最终选框依据、细节区域响应以及patch的最终覆盖范围。
+
+\section{局部对齐与多源融合细化}
+在获得ROI候选框之后，模型会从原始边界帧、插帧结果、视差和事件缓存中裁剪对应patch，并分别送入图像分支和事件分支编码。随后，模型使用基于可变形卷积的PatchAlignBlock将事件特征对齐到图像特征空间，以缓解模态差异带来的局部失配问题\cite{zhu2019dcnv2}。
+
+图\ref{fig:local-refiner-arch}给出了局部ROI对齐细化器的内部结构。该模块先对图像特征与事件特征进行局部块级对齐，再分别预测光流分支、合成分支和残差分支，最后通过四路融合得到更稳定的局部细化结果。
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{figures/local_refiner_cn.png}
+  \caption{局部ROI对齐细化器结构示意图}
+  \label{fig:local-refiner-arch}
+\end{figure}
+\noindent\textbf{注：} 图中展示了局部细化模块内部的图像编码、事件编码、局部块对齐、光流预测、合成预测、四路融合与残差细化流程。
+
+在patch内部，模型进一步预测双向局部光流，分别对$I_0$与$I_1$进行warp，得到两个局部候选结果；同时，模型还会生成一个局部合成结果。接着，通过softmax权重对warp$(I_0)$、warp$(I_1)$、$I_{\text{pred}}$和局部合成结果进行四路融合，形成局部中间融合结果；最后再由patch级残差头输出细化增量，并得到patch级细化结果。这里保留了warping-based与synthesis-based互补的基本思想，这与Time Lens和SEVFI在整图插帧中的设计思路具有一致性\cite{tulyakov2021timelens,ding2023sevfi}。
+
+与全图残差学习不同，这一路径在patch内显式引入了“局部对齐 + 多源融合 + 残差补偿”的连续过程，因此更适合处理道路边缘、线状结构和局部高对比区域中的结构误差。
+
+局部融合与patch细化的核心表达式分别如式\eqref{eq:patch-fuse}和式\eqref{eq:patch-refine}所示。其中，$w_0,w_1,w_2,w_3$为经softmax归一化后的四路融合权重，满足$\sum_i w_i=1$。
+
+\begin{equation}
+  I_{\text{fuse}} = w_0 \cdot \operatorname{Warp}(I_0) + w_1 \cdot \operatorname{Warp}(I_1) + w_2 \cdot I_{\text{pred}} + w_3 \cdot I_{\text{syn}}.
+  \label{eq:patch-fuse}
+\end{equation}
+
+\begin{equation}
+  I_{\text{ref}}^{\text{patch}} = \operatorname{clip}\!\left(I_{\text{fuse}}+\Delta I_{\text{patch}},\,0,\,1\right).
+  \label{eq:patch-refine}
+\end{equation}
+
+图\ref{fig:patch-align-case}展示了局部patch内的对齐强度图与融合权重图。该结果表明，不同区域会对warp$(I_0)$、warp$(I_1)$、$I_{\text{pred}}$和$I_{\text{syn}}$赋予不同权重，从而支持更具针对性的局部修正。
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{figures/sample272_align_case.png}
+  \caption{局部对齐结果与四路融合权重示意}
+  \label{fig:patch-align-case}
+\end{figure}
+\noindent\textbf{注：} 图中前两幅为局部对齐流的强度图，后四幅分别对应warp$(I_0)$、warp$(I_1)$、$I_{\text{pred}}$与$I_{\text{syn}}$的融合权重，用于说明局部patch在不同区域对多源候选结果的依赖关系。
+
+\section{损失函数与训练流程}
+为了保证细化结果既能真正改善问题区域，又不会对非目标区域产生明显破坏，本文采用了多目标联合约束。当前损失函数主要包括图像重建损失、SSIM损失、梯度损失、边缘与方向损失、编辑区域损失、保持损失、掩膜监督损失、ROI监督损失、幅度约束以及改进约束等。
+
+其中，图像重建类损失用于保证输出整体接近真实中间帧；编辑区域损失与ROI损失用于强化重点区域修正；保持损失与幅度约束用于抑制无意义的大范围改动；改进约束则直接要求$I_{\text{ref}}$在重点区域内比$I_{\text{pred}}$更接近$I_{\text{gt}}$。这些损失共同服务于一个核心目标：让模型既能改准，又不过修。
+
+训练流程方面，项目已形成较完整的脚本化链路，包括数据读取、裁剪增强、模型前向、损失计算、验证评估和日志记录等步骤。当前主线v13配置中还明确给出了ROI参数、损失权重和训练超参数，便于不同版本间进行复现实验与对比分析。
+
+总损失函数可表示为式\eqref{eq:total-loss}。该式综合了图像重建、结构保持、编辑约束、ROI监督以及改进约束等多类目标。
+
+\begin{equation}
+  \begin{aligned}
+    L = {} & \lambda_{\text{img}}L_{\text{img}}+\lambda_{\text{ssim}}L_{\text{ssim}}+\lambda_{\text{grad}}L_{\text{grad}}+\lambda_{\text{edge}}L_{\text{edge}} \\
+    & +\lambda_{\text{mask}}L_{\text{mask}}+\lambda_{\text{edit}}L_{\text{edit}}+\lambda_{\text{keep}}L_{\text{keep}}+\lambda_{\text{roi}}L_{\text{roi}} \\
+    & +\lambda_{\text{amp}}L_{\text{amp}}+\lambda_{\text{improve}}L_{\text{improve}}.
+  \end{aligned}
+  \label{eq:total-loss}
+\end{equation}
+
+表\ref{tab:v13-config}总结了当前主线v13模型的关键参数设置。
+
+\input{tables/table_2}
+
+\section{本章小结}
+本章给出了本文局部细化方法的核心设计。方法从全图范围内生成结构先验和ROI候选框，再在局部patch内利用视差、事件和边界帧执行对齐与融合，最终以残差方式输出细化结果。相较于早期全图残差修正方案，该方法更加符合当前任务中局部误差集中的问题特征。
