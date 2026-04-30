@@ -4,12 +4,22 @@
 \usepackage{booktabs}
 \usepackage{graphicx}
 \usepackage{array}
+\AtBeginDocument{
+  \setmainfont{Times New Roman}
+  \setsansfont{Times New Roman}
+  \setmonofont{Times New Roman}
+}
 \newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
 \newcommand{\seqone}{zurich\_city\_01c}
 \newcommand{\seqtwo}{zurich\_city\_02c}
 \newcommand{\seqoneabbr}{01序列}
 \newcommand{\seqtwoabbr}{02序列}
 \xdusetup{
+  style = {
+    cjk-font = win,
+    latin-font = tac,
+    math-font = termes
+  },
   info = {
     title = {基于事件-帧式双路成像的视频插帧系统},
     author = {王馨悦},

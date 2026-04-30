@@ -1,11 +1,11 @@
 ﻿\chapter{基于ROI-Align的局部细化方法}
 
 \section{局部细化总体思路}
-本文方法采用“全局定位 + 局部细化”的两阶段思路。第一阶段在整幅图像范围内分析哪些区域最可能仍然存在结构误差；第二阶段仅在这些候选区域内部执行更强的局部对齐、融合与残差修正。相较于早期的全图残差学习方案，这种设计更符合当前任务中“误差分布稀疏、但局部影响明显”的特点。与Time Lens、EFI-Net、CBMNet、SEVFI等直接在整图尺度完成中间帧恢复的事件辅助插帧方法不同\cite{tulyakov2021timelens,paikin2021efinet,kim2023cbmnet,ding2023sevfi}，本文更关注在已有初始解基础上的二阶段局部补偿。
+本章主要介绍第二阶段的ROI细化方法。经过SEVFI主干插帧后，整幅图像的大体内容已经比较稳定，但道路边缘、车道线、细线结构以及局部高对比区域仍然容易留下误差。基于这个现象，本文没有继续对整图做统一修正，而是先在全图中找出更可能出问题的位置，再只对这些区域进行局部对齐、融合和残差补偿。相比早期的全图残差学习，这种做法更符合当前误差分布比较集中的情况。Time Lens、EFI-Net、CBMNet、SEVFI等事件辅助插帧方法通常直接在整图尺度恢复中间帧\cite{tulyakov2021timelens,paikin2021efinet,kim2023cbmnet,ding2023sevfi}，本文则更关注已有插帧结果之后的局部修正。
 
-在实现上，模型首先从图像、视差和结构先验中提取全局特征，并生成ROI候选区域；随后在每个ROI patch内联合使用边界帧、视差和事件特征完成局部特征对齐与四路融合；最后再把patch结果写回整图，得到最终细化输出$I_{\text{ref}}$。其中，固定尺寸patch的抽取与回写借鉴了ROI-Align的区域特征采样思想\cite{he2017maskrcnn}。
+具体实现时，模型先根据图像、视差和结构先验生成ROI候选区域。进入每个ROI patch后，再把边界帧、视差和事件特征一起用于局部特征对齐与四路融合；得到的patch结果最后写回整图，形成细化输出$I_{\text{ref}}$。固定尺寸patch的抽取与回写借鉴了ROI-Align的区域特征采样思想\cite{he2017maskrcnn}。
 
-这一流程的关键不在于大幅改写原始插帧结果，而在于仅对目标区域实施定向补偿。因此，ROI选取质量和局部融合质量共同决定了最终细化效果。图\ref{fig:refinement-pipeline}给出了本文局部细节补偿方法的整体流程。
+这个流程的重点不是大幅改写原始插帧图像，而是尽量把修改限制在真正需要处理的位置。实际结果中，ROI proposal是否覆盖到误差区域，以及patch内部融合是否稳定，都会直接影响编辑区增益和可视化效果。图\ref{fig:refinement-pipeline}给出了本文局部细节补偿方法的整体流程。
 
 \begin{figure}[htbp]
   \centering
@@ -13,7 +13,7 @@
   \caption{局部细节补偿方法总体流程图}
   \label{fig:refinement-pipeline}
 \end{figure}
-\noindent\textbf{注：} 该流程图从左至右依次展示多源输入、全局先验提取、ROI候选区域筛选、局部ROI对齐细化以及局部块回写等步骤，体现了“全局定位 + 局部修正”的两阶段处理思路。
+\noindent\textbf{注：} 该流程图展示了多源输入、全局先验提取、ROI候选区域筛选、局部ROI对齐细化以及局部块回写等步骤，对应本文“全局定位+局部修正”的处理思路。
 
 \section{全局先验与ROI筛选}
 为了在全图范围内准确定位高风险区域，本文在局部细节补偿网络中引入了多类结构先验，包括线结构先验、运动先验、路面区域先验以及事件响应先验。它们分别从边缘纹理、时序变化、道路区域分布和事件活跃程度等角度描述“哪里更可能仍有插帧误差”。
@@ -52,11 +52,11 @@ ROI评分可抽象表示为式\eqref{eq:roi-score}。其中，$P_{\text{focus}}$
 \end{figure}
 \noindent\textbf{注：} 图中展示了局部细化模块内部的图像编码、事件编码、局部块对齐、光流预测、合成预测、四路融合与残差细化流程。
 
-在patch内部，模型进一步预测双向局部光流，分别对$I_0$与$I_1$进行warp，得到两个局部候选结果；同时，模型还会生成一个局部合成结果。接着，通过softmax权重对warp$(I_0)$、warp$(I_1)$、$I_{\text{pred}}$和局部合成结果进行四路融合，形成局部中间融合结果；最后再由patch级残差头输出细化增量，并得到patch级细化结果。这里保留了warping-based与synthesis-based互补的基本思想，这与Time Lens和SEVFI在整图插帧中的设计思路具有一致性\cite{tulyakov2021timelens,ding2023sevfi}。
+在patch内部，模型会预测双向局部光流，并分别对$I_0$与$I_1$进行warp，得到两个局部候选结果。同时，模型还会生成一个局部合成结果。之后，网络用softmax权重把warp$(I_0)$、warp$(I_1)$、$I_{\text{pred}}$和局部合成结果进行四路融合，得到局部中间结果；最后再由patch级残差头给出细化增量，得到patch级细化结果。这样做保留了warping-based与synthesis-based互补的思路，也和Time Lens、SEVFI等方法在整图插帧中的设计有一定联系\cite{tulyakov2021timelens,ding2023sevfi}。
 
-与全图残差学习不同，这一路径在patch内显式引入了“局部对齐 + 多源融合 + 残差补偿”的连续过程，因此更适合处理道路边缘、线状结构和局部高对比区域中的结构误差。
+和直接做全图残差修正相比，这一路径把“局部对齐、多源融合、残差补偿”都放在patch内部完成，因此更适合处理道路边缘、线状结构和局部高对比区域中的结构误差。
 
-局部融合与patch细化的核心表达式分别如式\eqref{eq:patch-fuse}和式\eqref{eq:patch-refine}所示。其中，$w_0,w_1,w_2,w_3$为经softmax归一化后的四路融合权重，满足$\sum_i w_i=1$。
+局部融合与patch细化的核心表达式分别如式\eqref{eq:patch-fuse}与式\eqref{eq:patch-refine}所示。其中，四路融合权重记为$w_0$、$w_1$、$w_2$、$w_3$，它们经过softmax归一化，并满足$\sum_i w_i=1$。
 
 \begin{equation}
   I_{\text{fuse}} = w_0 \cdot \operatorname{Warp}(I_0) + w_1 \cdot \operatorname{Warp}(I_1) + w_2 \cdot I_{\text{pred}} + w_3 \cdot I_{\text{syn}}.
@@ -68,7 +68,7 @@ ROI评分可抽象表示为式\eqref{eq:roi-score}。其中，$P_{\text{focus}}$
   \label{eq:patch-refine}
 \end{equation}
 
-图\ref{fig:patch-align-case}展示了局部patch内的对齐强度图与融合权重图。该结果表明，不同区域会对warp$(I_0)$、warp$(I_1)$、$I_{\text{pred}}$和$I_{\text{syn}}$赋予不同权重，从而支持更具针对性的局部修正。
+图\ref{fig:patch-align-case}展示了局部patch内的对齐强度图与融合权重图。可以看到，不同区域对warp$(I_0)$、warp$(I_1)$、$I_{\text{pred}}$和$I_{\text{syn}}$的依赖并不相同，这也解释了为什么四路融合能够对局部区域做出更有针对性的修正。
 
 \begin{figure}[htbp]
   \centering
@@ -101,4 +101,6 @@ ROI评分可抽象表示为式\eqref{eq:roi-score}。其中，$P_{\text{focus}}$
 \input{tables/table_2}
 
 \section{本章小结}
-本章给出了本文局部细化方法的核心设计。方法从全图范围内生成结构先验和ROI候选框，再在局部patch内利用视差、事件和边界帧执行对齐与融合，最终以残差方式输出细化结果。相较于早期全图残差修正方案，该方法更加符合当前任务中局部误差集中的问题特征。
+本章介绍了ROI局部细化方法的主要流程。方法先利用结构、运动、路面和事件响应等信息生成候选区域，再在局部patch内结合边界帧、视差和事件特征进行对齐、融合与残差补偿。
+
+从设计目的上看，这种方法不是重新生成整幅图像，而是尽量把修正集中在误差更明显的局部区域。对于本文关注的道路边缘、车道线和细线结构等问题，这样的处理方式更有针对性。

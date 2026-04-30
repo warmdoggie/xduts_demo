@@ -12,6 +12,7 @@
 *.run.xml
 *.synctex.gz
 *.toc
+*.xdv
 
 # Local compile/check artifacts
 arch_insert_check.pdf
