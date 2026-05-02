@@ -1,4 +1,4 @@
-﻿\chapter{基于ROI-Align的局部细化方法}
+﻿\chapter{借鉴ROI-Align采样思想的局部细化方法}
 
 \section{局部细化总体思路}
 这一章讨论的是第二阶段的ROI细化方法。经过SEVFI主干插帧后，整幅图像的大体内容已经比较稳定，但道路边缘、车道线、细线结构以及局部高对比区域仍然容易留下误差。基于这个现象，这里没有继续对整图做统一修正，而是先在全图中找出更可能出问题的位置，再只对这些区域做局部对齐、融合和残差补偿。和早期全图残差学习的思路相比，这样的处理更贴近当前误差集中在局部区域的实际情况。Time Lens、EFI-Net、CBMNet、SEVFI等事件辅助插帧方法通常直接在整图尺度恢复中间帧\cite{tulyakov2021timelens,paikin2021efinet,kim2023cbmnet,ding2023sevfi}，这里更关心的是已有插帧结果之后的局部修正。
@@ -16,16 +16,16 @@
 \noindent\textbf{注：} 该流程图展示了多源输入、全局先验提取、ROI候选区域筛选、局部ROI对齐细化以及局部块回写等步骤，对应本文“全局定位+局部修正”的处理思路。
 
 \section{全局先验与ROI筛选}
-要让局部细化真正起作用，首先得在整图里把高风险区域尽量找准。为此，局部细节补偿网络引入了多类结构先验，包括线结构先验、运动先验、路面区域先验以及事件响应先验。它们分别从边缘纹理、时序变化、道路区域分布和事件活跃程度等角度去描述“哪里更可能还留有插帧误差”。
+要让局部细化真正起作用，首先得在整图里把高风险区域尽量找准。为此，局部细节补偿网络引入了多类结构先验，包括线结构先验、运动先验、车道先验以及事件响应先验。它们分别从边缘纹理、时序变化、车道与底部区域偏置以及事件活跃程度等角度去描述“哪里更可能还留有插帧误差”。
 
 在网络前向过程中，这些先验会进一步融合成综合关注先验，并与图像编码特征一起用于预测编辑区域掩膜、候选区域热度图和最终选框分数图。其中，编辑区域掩膜对应“哪些地方值得改”，候选区域热度图负责给出初始候选位置，最终选框分数图则会把训练监督和结构先验一起考虑进去，决定哪些框真正进入后面的局部细化阶段。
 
 为了兼顾大范围道路结构和小尺度细节区域，当前主线模型采用多规格ROI proposal机制。根据配置设定，候选框包含车道宽框、车道长框、细节小框、细节宽框、细节高框、细节微型方框和细节微型宽框等多种类型。这样做的考虑比较直接：既要让模型能覆盖大块线状区域，也要尽量命中小目标和局部峰值响应区域。
 
-ROI评分可抽象表示为式\eqref{eq:roi-score}。其中，$P_{\text{focus}}$为综合结构先验，$P_{\text{motion}}$与$P_{\text{event}}$分别表示运动和事件响应先验，$M_{\text{edit}}$表示编辑意图图，$\lambda_i$为对应权重。
+ROI评分并不是固定的线性加权和，而是以编辑掩膜或残差门控作为种子分数，再与综合结构先验、车道先验、事件响应先验和运动信息共同构成分数图；训练阶段还会额外引入GT引导来生成最终选框分数。这里可将这一过程抽象表示为式\eqref{eq:roi-score}。
 
 \begin{equation}
-  S_{\text{roi}}=\lambda_1 P_{\text{focus}}+\lambda_2 P_{\text{motion}}+\lambda_3 P_{\text{event}}+\lambda_4 M_{\text{edit}}.
+  S_{\text{roi}}=\mathcal{G}(M_{\text{seed}},P_{\text{focus}},P_{\text{lane}},P_{\text{event}},P_{\text{motion}}).
   \label{eq:roi-score}
 \end{equation}
 
@@ -89,7 +89,7 @@ ROI评分可抽象表示为式\eqref{eq:roi-score}。其中，$P_{\text{focus}}$
 
 \begin{equation}
   \begin{aligned}
-    L = {} & \lambda_{\text{img}}L_{\text{img}}+\lambda_{\text{ssim}}L_{\text{ssim}}+\lambda_{\text{grad}}L_{\text{grad}}+\lambda_{\text{edge}}L_{\text{edge}} \\
+    L = {} & \lambda_{\text{img}}L_{\text{img}}+\lambda_{\text{ssim}}L_{\text{ssim}}+\lambda_{\text{grad}}L_{\text{grad}}+\lambda_{\text{edge}}L_{\text{edge}}+\lambda_{\text{dir}}L_{\text{dir}} \\
     & +\lambda_{\text{mask}}L_{\text{mask}}+\lambda_{\text{edit}}L_{\text{edit}}+\lambda_{\text{keep}}L_{\text{keep}}+\lambda_{\text{roi}}L_{\text{roi}} \\
     & +\lambda_{\text{amp}}L_{\text{amp}}+\lambda_{\text{improve}}L_{\text{improve}}.
   \end{aligned}
@@ -101,6 +101,6 @@ ROI评分可抽象表示为式\eqref{eq:roi-score}。其中，$P_{\text{focus}}$
 \input{tables/table_2}
 
 \section{本章小结}
-这一章把ROI局部细化方法的主要流程展开说明了。具体做法是先利用结构、运动、路面和事件响应等信息生成候选区域，再在局部patch内结合边界帧、视差和事件特征做对齐、融合与残差补偿。
+这一章把ROI局部细化方法的主要流程展开说明了。具体做法是先利用结构、运动、车道和事件响应等信息生成候选区域，再在局部patch内结合边界帧、视差和事件特征做对齐、融合与残差补偿。
 
 从设计思路上看，这套方法并不是重新生成整幅图像，而是尽量把修正集中到误差更明显的局部区域。对这里重点关注的道路边缘、车道线和细线结构问题来说，这样的处理会更有针对性。
