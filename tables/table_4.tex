@@ -1,16 +1,16 @@
 ﻿\begin{table}[htbp]
   \centering
-  \caption{不同细化版本在训练内阶段性评估中的最佳结果对比}
+  \caption{不同细化版本的关键配置与训练内阶段性评估最佳结果对比}
   \label{tab:version-comparison}
-  \small
-  \begin{tabular}{cccccc}
+  \scriptsize
+  \begin{tabular}{L{0.08\textwidth}L{0.36\textwidth}C{0.08\textwidth}C{0.14\textwidth}C{0.14\textwidth}C{0.10\textwidth}}
     \toprule
-    版本 & 最佳轮次 & 整体增益 & 编辑区增益 & 平均改动 & ROI召回率 \\
+    版本 & 关键配置变化 & 最佳轮次 & 整体增益 & 编辑区增益 & ROI召回率 \\
     \midrule
-    v9 & 11 & $2.199996\times10^{-3}$ & $6.071357\times10^{-3}$ & 0.01287166 & 0.565441 \\
-    v11 & 7 & $2.757222\times10^{-3}$ & $6.403286\times10^{-3}$ & 0.01546018 & 0.703122 \\
-    v12 & 8 & $2.104562\times10^{-3}$ & $5.328108\times10^{-3}$ & 0.01057563 & 0.595997 \\
-    v13 & 101 & $3.154550\times10^{-3}$ & $7.339663\times10^{-3}$ & 0.01353740 & 0.708806 \\
+    v9 & 作为当前阶段的ROI局部细化基线，采用车道宽框、车道长框、细节小框和细节高框四类窗口式proposal；局部patch对齐与事件引导已启用，但尚未引入component proposal和detail peak分支。 & 11 & $2.199996\times10^{-3}$ & $6.071357\times10^{-3}$ & 0.565441 \\
+    v11 & 在v9基础上引入component-based多规格细节proposal，并新增detail\_wide、detail\_tiny\_square和detail\_tiny\_wide等小目标候选框，同时增加detail peak评分分支，ROI搜索更积极。 & 7 & $2.757222\times10^{-3}$ & $6.403286\times10^{-3}$ & 0.703122 \\
+    v12 & 在v11基础上进一步尝试component grouping与重叠区域alpha融合回写，但同时显著下调了detail类proposal的top-k与global top-k，属于更保守的一组ROI筛选配置。 & 8 & $2.104562\times10^{-3}$ & $5.328108\times10^{-3}$ & 0.595997 \\
+    v13 & 在v12回落后重新恢复更积极的多规格detail proposal数量，并保留当前主线中的component proposal、局部patch对齐、事件引导和重叠感知回写，形成本文后续采用的主线配置。 & 101 & $3.154550\times10^{-3}$ & $7.339663\times10^{-3}$ & 0.708806 \\
     \bottomrule
   \end{tabular}
 \end{table}
