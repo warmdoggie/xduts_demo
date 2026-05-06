@@ -45,6 +45,8 @@ PAD = 16
 CASE_OVERRIDES = {
     ("02", 1): (0, 165, 155, 78),
     ("01", 320): (20, 296, 236, 144),
+    ("01", 380): (232, 22, 250, 82),
+    ("01", 435): (36, 22, 300, 86),
 }
 
 
@@ -166,6 +168,51 @@ def make_case_cell(sample_dir: Path, title: str | None, box, show_title: bool = 
         y = header_h + PAD + row * (tile_h + PAD)
         canvas.paste(tile, (x, y))
     return canvas
+
+
+def save_single_case(sample_dir: Path, title: str, dataset_name: str, sample_id: int, output_name: str):
+    pred = load_rgb(sample_dir / "I_pred.png")
+    ref = load_rgb(sample_dir / "I_ref.png")
+    gt = load_rgb(sample_dir / "I_gt.png")
+    box = CASE_OVERRIDES.get((dataset_name, sample_id)) or auto_box(pred, ref, gt)
+    canvas = make_case_cell(sample_dir, title, box, show_title=False)
+    canvas.save(FIG_DIR / output_name)
+
+
+def make_failure_case(sample_dir: Path, title: str, box, output_name: str):
+    pred = load_rgb(sample_dir / "I_pred.png")
+    ref = load_rgb(sample_dir / "I_ref.png")
+    gt = load_rgb(sample_dir / "I_gt.png")
+    roi = load_rgb(sample_dir / "roi_mask.png")
+    target = load_rgb(sample_dir / "edit_target.png")
+    delta = load_rgb(sample_dir / "delta_abs.png")
+
+    tiles = [
+        labeled_tile(draw_single_box(pred, box).resize((PANEL_W, PANEL_H), Image.LANCZOS), "I_pred", (PANEL_W, PANEL_H)),
+        labeled_tile(draw_single_box(ref, box).resize((PANEL_W, PANEL_H), Image.LANCZOS), "I_ref", (PANEL_W, PANEL_H)),
+        labeled_tile(draw_single_box(gt, box).resize((PANEL_W, PANEL_H), Image.LANCZOS), "I_gt", (PANEL_W, PANEL_H)),
+        labeled_tile(draw_single_box(roi, box).resize((PANEL_W, PANEL_H), Image.LANCZOS), "roi_mask", (PANEL_W, PANEL_H)),
+        labeled_tile(crop_box(pred, box, (PANEL_W, PANEL_H)), "Zoom pred", (PANEL_W, PANEL_H)),
+        labeled_tile(crop_box(ref, box, (PANEL_W, PANEL_H)), "Zoom ref", (PANEL_W, PANEL_H)),
+        labeled_tile(draw_single_box(target, box).resize((PANEL_W, PANEL_H), Image.LANCZOS), "edit_target", (PANEL_W, PANEL_H)),
+        labeled_tile(draw_single_box(delta, box).resize((PANEL_W, PANEL_H), Image.LANCZOS), "delta_abs", (PANEL_W, PANEL_H)),
+    ]
+    cell_w = 4 * PANEL_W + 5 * PAD
+    tile_h = PANEL_H + LABEL_H
+    cell_h = CELL_TITLE_H + 2 * tile_h + 3 * PAD
+    canvas = Image.new("RGB", (cell_w, cell_h), BG)
+    draw = ImageDraw.Draw(canvas)
+    draw.rectangle((0, 0, cell_w - 1, cell_h - 1), outline=BORDER)
+    draw.rectangle((0, 0, cell_w - 1, CELL_TITLE_H - 1), fill=SOFT_BG, outline=BORDER)
+    bb = draw.textbbox((0, 0), title, font=FONT)
+    draw.text(((cell_w - (bb[2] - bb[0])) // 2, (CELL_TITLE_H - (bb[3] - bb[1])) // 2 - 1), title, fill=FG, font=FONT)
+    for idx, tile in enumerate(tiles):
+        row = idx // 4
+        col = idx % 4
+        x = PAD + col * (PANEL_W + PAD)
+        y = CELL_TITLE_H + PAD + row * (tile_h + PAD)
+        canvas.paste(tile, (x, y))
+    canvas.save(FIG_DIR / output_name)
 
 
 def make_sheet(title: str | None, dataset_name: str, entries, output_name: str, cols: int, show_sheet_title: bool = True, show_case_title: bool = True):
@@ -440,12 +487,31 @@ def make_counterexample():
     canvas.save(FIG_DIR / "counterexample_case.png")
 
 
+def make_failure_cases():
+    weak_hit_dir = OUT_01 / "sample_000435"
+    weak_hit_box = CASE_OVERRIDES[("01", 435)]
+    make_failure_case(
+        weak_hit_dir,
+        "Case A: Antenna structure is still not repaired",
+        weak_hit_box,
+        "failure_case_hit.png",
+    )
+
+    miss_dir = OUT_01 / "sample_000380"
+    miss_box = CASE_OVERRIDES[("01", 380)]
+    make_failure_case(
+        miss_dir,
+        "Case B: Antenna structure remains blurred after refinement",
+        miss_box,
+        "failure_case_miss.png",
+    )
+
+
 def copy_sevfi_backbone():
     load_rgb(SEVFI_FIG).save(FIG_DIR / "sevfi_backbone.png")
 
 
 def build_all():
-    copy_sevfi_backbone()
     make_error_case()
     make_simple_grid(
         OUT_01 / "sample_000342",
@@ -461,9 +527,17 @@ def build_all():
         "sample272_align_case.png",
         cols=3,
     )
-    make_pipeline_fig()
     make_curve_fig()
     make_counterexample()
+    make_failure_cases()
+    save_single_case(OUT_01 / "sample_000021", "Example 1", "01", 21, "case01_example1.png")
+    save_single_case(OUT_01 / "sample_000031", "Example 2", "01", 31, "case01_example2.png")
+    save_single_case(OUT_01 / "sample_000320", "Example 3", "01", 320, "case01_example3.png")
+    save_single_case(OUT_01 / "sample_000342", "Example 4", "01", 342, "case01_example4.png")
+    save_single_case(OUT_01 / "sample_000345", "Example 5", "01", 345, "case01_example5.png")
+    save_single_case(OUT_01 / "sample_000481", "Example 6", "01", 481, "case01_example6.png")
+    save_single_case(OUT_02 / "sample_000001", "Example 7", "02", 1, "case02_example7.png")
+    save_single_case(OUT_02 / "sample_000039", "Example 8", "02", 39, "case02_example8.png")
     make_sheet(
         None,
         "01",
