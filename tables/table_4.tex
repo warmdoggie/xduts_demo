@@ -1,11 +1,11 @@
 ﻿\begin{table}[htbp]
   \centering
-  \caption{不同细化版本的关键配置与训练内阶段性评估最佳结果对比}
+  \caption{不同细化版本的关键配置与训练日志统计结果对比}
   \label{tab:version-comparison}
   \scriptsize
   \begin{tabular}{L{0.08\textwidth}L{0.36\textwidth}C{0.08\textwidth}C{0.14\textwidth}C{0.14\textwidth}C{0.10\textwidth}}
     \toprule
-    版本 & 关键配置变化 & 最佳轮次 & 整体增益 & 编辑区增益 & ROI召回率 \\
+    版本 & 关键配置变化 & 对应轮次 & 整体增益 & 编辑区增益 & ROI召回率 \\
     \midrule
     v9 & 窗口式ROI proposal基线，启用局部patch对齐与事件引导。 & 11 & $2.199996\times10^{-3}$ & $6.071357\times10^{-3}$ & 0.565441 \\
     v11 & 加入component-based多规格proposal与detail peak评分分支。 & 7 & $2.757222\times10^{-3}$ & $6.403286\times10^{-3}$ & 0.703122 \\
