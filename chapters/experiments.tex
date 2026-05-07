@@ -31,23 +31,11 @@
 
 \begin{figure}[htbp]
   \centering
-  \begin{subfigure}[t]{0.49\textwidth}
-    \centering
-    \includegraphics[width=\linewidth]{figures/swanlab_roi_align_event_v13_continue110_train_loss.png}
-    \caption{逐轮平均loss}
-    \label{fig:v13-train-loss}
-  \end{subfigure}
-  \hfill
-  \begin{subfigure}[t]{0.49\textwidth}
-    \centering
-    \includegraphics[width=\linewidth]{figures/swanlab_roi_align_event_v13_continue110_train_gain.png}
-    \caption{逐轮平均gain}
-    \label{fig:v13-train-gain}
-  \end{subfigure}
+  \includegraphics[width=0.94\textwidth]{figures/v13_train_epoch_mean_curves.png}
   \caption{v13模型训练日志中逐轮平均loss与平均gain变化曲线}
   \label{fig:v13-training-curves}
 \end{figure}
-\noindent\textbf{注：} 图\ref{fig:v13-train-loss}展示训练日志中逐轮平均loss，图\ref{fig:v13-train-gain}展示训练日志中逐轮平均gain；细线表示逐轮统计值，粗线表示滑动平均后的总体趋势。gain按照式\eqref{eq:gain-def}计算，表示局部细化前后MAE的下降量，因此在相同训练设置下，gain为正且整体上升通常意味着训练内局部修正能力在增强。
+\noindent\textbf{注：} 图\ref{fig:v13-training-curves}上半部分展示训练日志中逐轮平均loss，下半部分展示训练日志中逐轮平均gain；浅色线表示逐轮统计值，深色线表示滑动平均后的总体趋势。gain按照式\eqref{eq:gain-def}计算，表示局部细化前后MAE的下降量，因此在相同训练设置下，gain为正且整体上升通常意味着训练内局部修正能力在增强。
 
 \section{01序列结果与02序列补充评估}
 为了更具体地分析模型在01序列上的表现，本文进一步整理了当前v13主线模型在后146组样本上的测试结果，对应sample\_000342至sample\_000487。按这部分样本统计，编辑区增益为$3.257532\times10^{-3}$，编辑区平均改动强度为$7.880519\times10^{-3}$，ROI召回率为0.6842；与此同时，从导出结果重算的全图MAE由$1.225600\times10^{-2}$下降到$1.052517\times10^{-2}$，PSNR由31.7942 dB提升到33.1982 dB，SSIM由0.9220提升到0.9375。就这组结果来看，局部细节补偿模块不仅在重点区域取得了一定改善，整体画质指标也呈现出同步提升。
