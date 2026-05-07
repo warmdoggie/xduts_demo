@@ -19,21 +19,33 @@
 \section{不同版本细化方案对比}
 从版本对比可以看到，局部细节补偿效果并不是一次调参即可确定的。早期方案主要进行全图残差修正，实现较为直接，但对局部区域的改动偏弱；加入ROI patch后，模型开始将计算集中到重点区域；进一步加入局部patch对齐、事件对齐和多规格proposal之后，编辑区增益和ROI召回率整体有所提高。需要说明的是，表\ref{tab:version-comparison}中的几版模型并不是只改了学习率或训练轮次，而是沿着“ROI proposal形式、局部候选框规格以及patch回写策略”的方向逐步演化，因此表中同时列出了各版本的关键配置变化，便于将数值差异与方法差异对应起来理解。
 
-按训练日志中的阶段性评估结果看，v9版本的整体增益大致稳定在$2.07\times10^{-3}$左右，编辑区增益约为$5.75\times10^{-3}$，ROI召回率约为0.56。v11版本有一定提升，整体增益约为$2.69\times10^{-3}$，编辑区增益约为$6.19\times10^{-3}$，ROI召回率约为0.70。v12在这组配置下出现回落，编辑区增益约为$5.08\times10^{-3}$，ROI召回率约为0.59。当前主线v13在后期训练中继续提升，第101轮阶段性评估时达到整体增益$3.154550\times10^{-3}$、编辑区增益$7.339663\times10^{-3}$和ROI召回率0.708806。需要强调的是，这里所说的阶段性评估来自训练集内少量固定样本，只用于观察训练趋势和比较版本差异，不作为独立测试结论。至少在当前这组实验条件下，多规格ROI proposal和局部patch对齐这组配置的阶段性评估指标更好一些。
+按训练日志中的训练集每epoch平均增益结果看，v9版本的整体增益大致稳定在$2.07\times10^{-3}$左右，编辑区增益约为$5.75\times10^{-3}$，ROI召回率约为0.56。v11版本有一定提升，整体增益约为$2.69\times10^{-3}$，编辑区增益约为$6.19\times10^{-3}$，ROI召回率约为0.70。v12在这组配置下出现回落，编辑区增益约为$5.08\times10^{-3}$，ROI召回率约为0.59。当前主线v13在后期训练中继续提升，第101轮阶段性评估时达到整体增益$3.154550\times10^{-3}$、编辑区增益$7.339663\times10^{-3}$和ROI召回率0.708806。在当前这组实验条件下，多规格ROI proposal和局部patch对齐这组配置的训练集指标更好一些。
 
 综合这几版结果可以看出，影响后续效果的因素已经不只是模型能否产生改动，还包括ROI能否更稳定地选中问题区域。尤其是从v9到v11，component-based多规格proposal和detail peak分支带来的覆盖能力提升比较明显；而v12的回落，也更接近于“ROI筛选过于保守”带来的副作用，而不只是训练波动。v13重新恢复更积极的细节候选框后，整体结果再次提升，这与表\ref{tab:version-comparison}中的配置演化趋势是一致的。
 
 \input{tables/table_4}
 
-图\ref{fig:v13-validation-curve}给出了v13在训练集内固定样本上的阶段性评估曲线。按曲线变化来看，编辑区增益和ROI召回率在中后期没有出现明显震荡，整体趋势相对平稳。
+图\ref{fig:v13-training-curves}给出了v13继续训练过程中训练集指标的逐轮统计结果。图中曲线用于描述训练过程中模型在训练数据上的平均损失和平均增益变化。总体来看，训练损失随训练轮次推进呈下降趋势，训练增益整体呈上升趋势，说明在当前训练样本分布内，局部细化分支对原始插帧结果的误差修正能力逐步增强。
 
 \begin{figure}[htbp]
   \centering
-  \includegraphics[width=0.92\textwidth]{figures/v13_validation_curve.png}
-  \caption{v13模型训练过程中的阶段性评估指标变化曲线}
-  \label{fig:v13-validation-curve}
+  \begin{subfigure}[t]{0.49\textwidth}
+    \centering
+    \includegraphics[width=\linewidth]{figures/swanlab_roi_align_event_v13_continue110_train_loss.png}
+    \caption{训练集平均loss}
+    \label{fig:v13-train-loss}
+  \end{subfigure}
+  \hfill
+  \begin{subfigure}[t]{0.49\textwidth}
+    \centering
+    \includegraphics[width=\linewidth]{figures/swanlab_roi_align_event_v13_continue110_train_gain.png}
+    \caption{训练集平均gain}
+    \label{fig:v13-train-gain}
+  \end{subfigure}
+  \caption{v13模型训练集平均loss与平均gain变化曲线}
+  \label{fig:v13-training-curves}
 \end{figure}
-\noindent\textbf{注：} 图中橙色曲线表示训练集内固定评估样本上的编辑区增益，蓝色曲线表示对应的ROI召回率。横轴为训练轮次，左纵轴和右纵轴分别对应两类指标的取值范围；该图仅用于观察训练过程中的变化趋势，并不对应独立验证集。
+\noindent\textbf{注：} 图\ref{fig:v13-train-loss}展示训练集逐轮平均loss，图\ref{fig:v13-train-gain}展示训练集逐轮平均gain。gain按照式\eqref{eq:gain-def}计算，表示局部细化前后MAE的下降量；因此loss越低、gain越高通常对应更好的训练集拟合效果。
 
 \section{01序列结果与02序列补充评估}
 为了更具体地分析模型在01序列上的表现，本文进一步整理了当前v13主线模型在后146组样本上的测试结果，对应sample\_000342至sample\_000487。按这部分样本统计，编辑区增益为$3.257532\times10^{-3}$，编辑区平均改动强度为$7.880519\times10^{-3}$，ROI召回率为0.6842；与此同时，从导出结果重算的全图MAE由$1.225600\times10^{-2}$下降到$1.052517\times10^{-2}$，PSNR由31.7942 dB提升到33.1982 dB，SSIM由0.9220提升到0.9375。就这组结果来看，局部细节补偿模块不仅在重点区域取得了一定改善，整体画质指标也呈现出同步提升。

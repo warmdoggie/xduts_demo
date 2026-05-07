@@ -22,7 +22,7 @@
 
 为了兼顾大范围道路结构和小尺度细节区域，当前主线模型采用多规格ROI proposal机制。根据配置设定，候选框包含车道宽框、车道长框、细节小框、细节宽框、细节高框、细节微型方框和细节微型宽框等多种类型。该设计一方面使模型能够覆盖大块线状区域，另一方面也尽量命中小目标和局部峰值响应区域。
 
-ROI评分不是简单的固定线性加权，而是以edit\_mask或residual\_gate作为种子分数，再与focus\_prior、lane\_prior、event\_prior逐点合并，并按配置混入少量motion\_prior后做平滑处理；训练阶段若提供$I_{\text{gt}}$，还会额外混入GT引导分数来生成最终选框分数。该过程可抽象表示为式\eqref{eq:roi-score}。
+ROI评分不是简单的固定线性加权，而是以edit\_mask或residual\_gate作为种子分数，再与focus\_prior、lane\_prior、event\_prior逐点合并，并按配置混入少量motion\_prior后做平滑处理。该过程可抽象表示为式\eqref{eq:roi-score}。
 
 \begin{equation}
   S_{\text{roi}}=\mathcal{G}(M_{\text{seed}},P_{\text{focus}},P_{\text{lane}},P_{\text{event}},P_{\text{motion}}).

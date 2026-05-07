@@ -4,12 +4,21 @@
 \usepackage{booktabs}
 \usepackage{graphicx}
 \usepackage{array}
+\usepackage{subcaption}
+\captionsetup[subfigure]{labelformat=simple,labelsep=quad}
+\makeatletter
+\AtBeginDocument{
+  \renewcommand{\thesubfigure}{\thefigure.\arabic{subfigure}}
+  \renewcommand{\p@subfigure}{}
+}
+\makeatother
 \AtBeginDocument{
   \setmainfont{Times New Roman}
   \setsansfont{Times New Roman}
   \setmonofont{Times New Roman}
 }
 \newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcolumntype{C}[1]{>{\centering\arraybackslash}p{#1}}
 \newcommand{\seqone}{zurich\_city\_01c}
 \newcommand{\seqtwo}{zurich\_city\_02c}
 \newcommand{\seqoneabbr}{01序列}
